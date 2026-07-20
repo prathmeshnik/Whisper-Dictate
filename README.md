@@ -43,11 +43,16 @@ git clone https://github.com/yourusername/whisper-dictate.git
 cd whisper-dictate
 ```
 
-2. Create a virtual environment (recommended):
+2. Create a virtual environment with `uv` (recommended) or `venv`:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+# Using uv (fast)
+uv venv whisper
+source whisper/bin/activate
+
+# Using venv
+python3 -m venv whisper
+source whisper/bin/activate
 ```
 
 3. Install dependencies:
@@ -64,21 +69,32 @@ sudo usermod -aG input $USER
 
 **Log out and back in** (or reboot) for the group change to take effect.
 
-5. Make the script executable:
-
-```bash
-chmod +x whisper-dictate.py
-```
-
 ## Usage
 
 ### Quick Start
 
 ```bash
-python whisper-dictate.py
+./whisper-dictate-v2.py
 ```
 
-Hold **Right Alt** (default hotkey) to record, release to transcribe and type.
+Hold **Right Alt** (default hotkey) to record, release to transcribe and type. Wait for the "Ready!" notification before pressing the hotkey.
+
+### Run From Anywhere
+
+Create a symlink so `whisper-dictate` works in any terminal:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf "$(pwd)/whisper-dictate-v2.py" ~/.local/bin/whisper-dictate
+```
+
+Make sure `~/.local/bin` is in your PATH (it usually is by default on Ubuntu/Debian). If not, add this to `~/.bashrc`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Then reload with `source ~/.bashrc`. Now you can run `whisper-dictate` from anywhere — no need to cd into the folder or activate the venv manually.
 
 ### Finding Your Hotkey
 
@@ -90,43 +106,9 @@ python3 -m evdev.evtest
 
 Press your desired key and note the `KEY_*` value, then update `HOTKEY_CODE` in the script.
 
-### Systemd Service (Auto-start)
-
-A systemd user service file is included:
-
-1. Copy the script to `~/.local/bin/`:
-
-```bash
-mkdir -p ~/.local/bin
-cp whisper-dictate.py ~/.local/bin/
-chmod +x ~/.local/bin/whisper-dictate.py
-```
-
-2. Copy the service file:
-
-```bash
-cp whisper-dictate.service ~/.config/systemd/user/
-```
-
-3. Enable and start:
-
-```bash
-systemctl --user daemon-reload
-systemctl --user enable whisper-dictate
-systemctl --user start whisper-dictate
-```
-
-### Desktop Autostart
-
-For GNOME/KDE autostart, copy the `.desktop` file:
-
-```bash
-cp whisper-dictate.desktop ~/.config/autostart/
-```
-
 ## Configuration
 
-Edit the top of `whisper-dictate.py`:
+Edit the top of `whisper-dictate-v2.py`:
 
 ```python
 HOTKEY_CODE  = "KEY_RIGHTALT"   # Your hotkey (see "Finding Your Hotkey")

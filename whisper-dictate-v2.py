@@ -1,4 +1,4 @@
-#!/home/nik/vs/stt/.venv/bin/python3
+#!/home/nik/vs/Whisper-Dictate/whisper/bin/python3
 """
 whisper-dictate (evdev edition) — Pure Wayland push-to-talk STT daemon.
 Hold the hotkey to record, release to transcribe and type anywhere.
@@ -16,7 +16,7 @@ import time
 import threading
 import subprocess
 
-os.environ["HF_HOME"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+os.environ["HF_HOME"] = os.path.join(os.path.dirname(os.path.realpath(__file__)), "models")
 os.makedirs(os.environ["HF_HOME"], exist_ok=True)
 
 import numpy as np
@@ -134,6 +134,10 @@ def _transcribe_and_type(chunks):
 
     if len(audio) < SAMPLE_RATE * MIN_DURATION:
         notify("Nothing detected", "Too short")
+        return
+
+    if _model is None:
+        notify("Model not loaded yet", "Wait for 'Ready!' notification")
         return
 
     notify("Transcribing...")
