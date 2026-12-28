@@ -1,5 +1,6 @@
 .venv/
 models/
+*.gguf
 __pycache__/
 *.pyc
 *.egg-info/
