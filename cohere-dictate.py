@@ -63,7 +63,7 @@ def notify(title, body="", icon="audio-input-microphone"):
         return
     try:
         subprocess.Popen(
-            ["notify-send", "-i", icon, "-t", "2500", title, body],
+            ["notify-send", "-i", icon, "-t", "1000", title, body],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
     except FileNotFoundError:
@@ -79,10 +79,8 @@ def load_model():
         print("  Download it (into this folder, not the HF cache):")
         print("    HF_HUB_DISABLE_SYMLINKS=1 hf download cstr/cohere-transcribe-2.0-nano-GGUF "
               "cohere-transcribe-2-nano-q8_0.gguf --local-dir models/cohere-nano-q8")
-        notify("Cohere Dictate", "Model weights missing — see terminal", icon="dialog-error")
         return
     print("[cohere-dictate] Loading Cohere Transcribe 2 Nano (Q8_0, CUDA)...")
-    notify("Cohere Dictate", "Loading model, please wait...")
     try:
         _session = Session(MODEL_PATH, backend="cohere_v2")
     except TypeError:  # older binding without the backend kwarg (auto-detects from GGUF)
@@ -122,14 +120,10 @@ def _transcribe_and_type(chunks):
     audio = np.concatenate(chunks, axis=0).flatten().astype(np.float32, copy=False)
 
     if len(audio) < SAMPLE_RATE * MIN_DURATION:
-        notify("Nothing detected", "Too short")
         return
 
     if _session is None:
-        notify("Model not loaded yet", "Wait for 'Ready!' notification")
         return
-
-    notify("Transcribing...")
 
     kwargs = {"sample_rate": SAMPLE_RATE}
     if LANGUAGE:
@@ -147,8 +141,6 @@ def _transcribe_and_type(chunks):
         else:
             _copy_to_clipboard(text)
             notify("Copied to clipboard", "Press Ctrl+V to paste")
-    else:
-        notify("Nothing detected", "No speech found in clip")
 
 
 def _copy_to_clipboard(text):

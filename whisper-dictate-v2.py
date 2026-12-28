@@ -62,7 +62,7 @@ def notify(title, body="", icon="audio-input-microphone"):
         return
     try:
         subprocess.Popen(
-            ["notify-send", "-i", icon, "-t", "2500", title, body],
+            ["notify-send", "-i", icon, "-t", "1000", title, body],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
     except FileNotFoundError:
@@ -74,7 +74,6 @@ def notify(title, body="", icon="audio-input-microphone"):
 def load_model():
     global _model
     print("[whisper-dictate] Loading Whisper model...")
-    notify("Whisper Dictate", "Loading model, please wait...")
     _model = WhisperModel(MODEL_SIZE, device=DEVICE, compute_type=COMPUTE_TYPE, local_files_only=True)
     print(f"[whisper-dictate] Ready. Hold {HOTKEY_CODE} to dictate.")
     notify("Whisper Dictate", "Ready! Hold the hotkey to speak.")
@@ -105,14 +104,10 @@ def _transcribe_and_type(chunks):
     audio = np.concatenate(chunks, axis=0).flatten()
 
     if len(audio) < SAMPLE_RATE * MIN_DURATION:
-        notify("Nothing detected", "Too short")
         return
 
     if _model is None:
-        notify("Model not loaded yet", "Wait for 'Ready!' notification")
         return
-
-    notify("Transcribing...")
 
     segments, _ = _model.transcribe(audio, beam_size=5, language=LANGUAGE)
     text = " ".join(s.text.strip() for s in segments).strip()
@@ -126,8 +121,6 @@ def _transcribe_and_type(chunks):
         else:
             _copy_to_clipboard(text)
             notify("Copied to clipboard", "Press Ctrl+V to paste")
-    else:
-        notify("Nothing detected", "No speech found in clip")
 
 
 def _copy_to_clipboard(text):
