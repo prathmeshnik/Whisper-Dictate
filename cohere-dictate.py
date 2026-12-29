@@ -45,6 +45,7 @@ LANGUAGE     = None             # None = auto-detect | "en","de","fr","es","pt",
 TRANSCRIPT_MODE = "clean"       # "clean" drops fillers/repetitions | "verbatim" keeps them as spoken
 SHOW_NOTIFY  = True             # Desktop pop-ups (needs libnotify-bin)
 MIN_DURATION = 0.3              # Seconds — skip accidental taps shorter than this
+DOUBLE_TAP_WINDOW = 0.4         # Seconds — double-press hotkey within this toggles continuous listening
 # ─────────────────────────────────────────────────────────────────────────────
 
 _recording      = False
@@ -53,6 +54,10 @@ _session        = None
 _hotkey_held    = False           # Debounce: ignore kernel key-repeat events
 _lock           = threading.Lock()
 _infer_lock     = threading.Lock()  # One CrispASR session: serialize overlapping transcriptions
+_toggle         = False           # Continuous listening (double-press hotkey to enter/exit)
+_last_tap_up    = None            # Normal mode: monotonic time of last key-up (enter detection)
+_toggle_tap_up  = None            # Toggle mode: monotonic time of an arming tap-up (exit detection)
+_press_ignore_up = False          # The entering/exiting press's release must not trigger anything
 
 
 
@@ -163,11 +168,8 @@ def _type_text(text):
 
 # ── Hotkey state machine ──────────────────────────────────────────────────────
 
-def on_key_down():
-    global _recording, _audio_chunks, _hotkey_held
-    if _hotkey_held:
-        return  # Ignore kernel key-repeat (event.value == 2)
-    _hotkey_held = True
+def _start_recording():
+    global _recording, _audio_chunks
     with _lock:
         _recording = True
         _audio_chunks = []
@@ -176,15 +178,53 @@ def on_key_down():
     threading.Thread(target=_record_loop, daemon=True).start()
 
 
-def on_key_up():
-    global _recording, _hotkey_held
-    if not _hotkey_held:
-        return
-    _hotkey_held = False
+def _stop_and_transcribe():
+    global _recording, _audio_chunks
     with _lock:
         _recording = False
         chunks = list(_audio_chunks)
     threading.Thread(target=_transcribe_and_type, args=(chunks,), daemon=True).start()
+
+
+def on_key_down():
+    global _hotkey_held, _toggle, _last_tap_up, _toggle_tap_up, _press_ignore_up
+    if _hotkey_held:
+        return  # Ignore kernel key-repeat (event.value == 2)
+    _hotkey_held = True
+    now = time.monotonic()
+
+    if _toggle:
+        # A tap whose release armed exit detection, followed quickly by this press -> exit toggle
+        if _toggle_tap_up is not None and now - _toggle_tap_up <= DOUBLE_TAP_WINDOW:
+            _toggle = False
+            _toggle_tap_up = None
+            _press_ignore_up = True
+            print("[cohere-dictate] Continuous listening OFF")
+            _stop_and_transcribe()
+        return  # Already recording; taps here never (re)start anything
+
+    if _last_tap_up is not None and now - _last_tap_up <= DOUBLE_TAP_WINDOW:
+        _toggle = True
+        _press_ignore_up = True
+        _toggle_tap_up = None
+        _last_tap_up = None
+        print("[cohere-dictate] Continuous listening ON (double-press hotkey to stop)")
+    _start_recording()
+
+
+def on_key_up():
+    global _hotkey_held, _last_tap_up, _toggle_tap_up, _press_ignore_up
+    if not _hotkey_held:
+        return
+    _hotkey_held = False
+    if _press_ignore_up:
+        _press_ignore_up = False
+        return
+    if _toggle:
+        _toggle_tap_up = time.monotonic()  # Arm exit detection; keep recording
+        return
+    _last_tap_up = time.monotonic()
+    _stop_and_transcribe()
 
 
 
