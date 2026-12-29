@@ -40,7 +40,7 @@ HOTKEY_CODE  = "KEY_RIGHTALT"   # Find your key code: python3 -m evdev.evtest
 MODEL_PATH   = os.path.join(os.path.dirname(os.path.realpath(__file__)),
                             "models", "cohere-nano-q8", "cohere-transcribe-2-nano-q8_0.gguf")
 SAMPLE_RATE  = 16000
-LANGUAGE     = None             # None = auto-detect | "en","de","fr","es","pt","it","nl","pl","el","ar","zh","ja","ko","vi"
+LANGUAGE     = "en"             # Fixed English (auto-detect produced gibberish) | others: "de","fr","es","pt","it","nl","pl","el","ar","zh","ja","ko","vi"
                                 # (no Hindi/Marathi — Cohere Nano supports only these 14)
 TRANSCRIPT_MODE = "clean"       # "clean" drops fillers/repetitions | "verbatim" keeps them as spoken
 SHOW_NOTIFY  = True             # Desktop pop-ups (needs libnotify-bin)
@@ -141,11 +141,9 @@ def _transcribe_and_type(chunks):
         print(f"[cohere-dictate] -> {text}")
         if not _hotkey_held:
             _type_text(text)
-            short = text[:72] + ("..." if len(text) > 72 else "")
-            notify("Typed + copied", short, icon="emblem-ok-symbolic")
         else:
             _copy_to_clipboard(text)
-            notify("Copied to clipboard", "Press Ctrl+V to paste")
+        notify("Copied to clipboard", "Press Ctrl+V to paste")
 
 
 def _copy_to_clipboard(text):
@@ -156,9 +154,10 @@ def _copy_to_clipboard(text):
 def _type_text(text):
     _copy_to_clipboard(text)
     try:
-        # key-delay 0 = max speed; default 12ms between keystrokes
+        # key-delay 0 = max speed; default 12ms between keystrokes.
+        # 0 drops/reorders keystrokes in slow target apps; use the safe default.
         subprocess.run(
-            ["ydotool", "type", "--key-delay", "0", text],
+            ["ydotool", "type", "--key-delay", "12", text],
             check=True, timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
     except Exception as e:
@@ -174,7 +173,6 @@ def _start_recording():
         _recording = True
         _audio_chunks = []
     print("[cohere-dictate] Recording...")
-    notify("Recording", "Speak now...")
     threading.Thread(target=_record_loop, daemon=True).start()
 
 

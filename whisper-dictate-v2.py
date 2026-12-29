@@ -42,7 +42,7 @@ MODEL_SIZE   = os.path.join(
 SAMPLE_RATE  = 16000
 DEVICE       = "cuda"
 COMPUTE_TYPE = "int8_float16"     # Safe for RTX 3050 6GB (avoids float16 NaN)
-LANGUAGE     = None               # None = auto-detect | "en" | "hi" | "mr"
+LANGUAGE     = "en"               # Fixed English | None = auto-detect (gibberish on short clips)
 SHOW_NOTIFY  = True               # Desktop pop-ups (needs libnotify-bin)
 MIN_DURATION = 0.3                # Seconds — skip accidental taps shorter than this
 DOUBLE_TAP_WINDOW = 0.4           # Seconds — double-press hotkey within this toggles continuous listening
@@ -121,11 +121,9 @@ def _transcribe_and_type(chunks):
         print(f"[whisper-dictate] -> {text}")
         if not _hotkey_held:
             _type_text(text)
-            short = text[:72] + ("..." if len(text) > 72 else "")
-            notify("Typed + copied", short, icon="emblem-ok-symbolic")
         else:
             _copy_to_clipboard(text)
-            notify("Copied to clipboard", "Press Ctrl+V to paste")
+        notify("Copied to clipboard", "Press Ctrl+V to paste")
 
 
 def _copy_to_clipboard(text):
@@ -136,9 +134,10 @@ def _copy_to_clipboard(text):
 def _type_text(text):
     _copy_to_clipboard(text)
     try:
-        # key-delay 0 = max speed; default 12ms between keystrokes
+        # key-delay 0 = max speed; default 12ms between keystrokes.
+        # 0 drops/reorders keystrokes in slow target apps; use the safe default.
         subprocess.run(
-            ["ydotool", "type", "--key-delay", "0", text],
+            ["ydotool", "type", "--key-delay", "12", text],
             check=True, timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
     except Exception as e:
@@ -153,7 +152,6 @@ def _start_recording():
         _recording = True
         _audio_chunks = []
     print("[whisper-dictate] Recording...")
-    notify("Recording", "Speak now...")
     threading.Thread(target=_record_loop, daemon=True).start()
 
 
